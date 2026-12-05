@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (.NET 8)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore Edison.sln
+      - name: Lint (whitespace formatting)
+        run: dotnet format whitespace Edison.sln --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build Edison.sln --configuration Release --no-restore -warnaserror
+
+  frontend:
+    name: Frontend (Vue 3)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run ci:lint
+      - name: Format check
+        run: npm run ci:format
+      - name: Type-check and build
+        run: npm run build
+        env:
+          VITE_API_URL: http://localhost:8081
+          VITE_WS_URL: ws://localhost:8081
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose file
+        run: docker compose --env-file .env.example config --quiet
+      - name: Build images
+        run: docker compose --env-file .env.example --profile cliente --profile cliente-admin build

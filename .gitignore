@@ -1,0 +1,61 @@
+# --- .NET ---
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+/packages/
+*.nupkg
+TestResults/
+[Tt]est[Rr]esult*/
+coverage/
+*.coverage
+*.coveragexml
+BenchmarkDotNet.Artifacts/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+.eslintcache
+*.timestamp-*-*.mjs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# --- Environment and secrets ---
+.env
+.env.*
+!.env.example
+*.local
+
+# --- Runtime data (Docker volumes, generated images and PDFs) ---
+datos/
+imagenes-servidor/
+comprobantes-servidor/
+comprobantes-ventas/
+descargas/
+
+# --- Editors and IDEs ---
+.idea/
+.vscode/
+.zed/
+.vs/
+*.sw?
+riderModule.iml
+/_ReSharper.Caches/
+
+# --- Tool output ---
+graphify-out/
+NDepend*/
+*.ndproj
+
+# --- OS ---
+.DS_Store
+Thumbs.db

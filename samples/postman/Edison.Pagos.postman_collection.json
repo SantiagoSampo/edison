@@ -1,0 +1,276 @@
+{
+  "info": {
+    "name": "Edison · Pagos",
+    "description": "API REST de pagos y webhook de acreditación del servidor principal. Crear una cuenta y una reserva confirmada propia en el cliente de consola. Completar usuario y contra en las variables de la colección. Ejecutar Catálogo, Sesión y Pagos en ese orden. El pago se procesa en segundo plano. Volver a ejecutar Consultar pago hasta obtener el resultado. Para probar el reenvío, usar un pago acreditado y ya notificado al principal, y ejecutar la carpeta Webhook del servidor principal.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "urlPagos", "value": "http://localhost:8081" },
+    { "key": "urlWebhook", "value": "http://localhost:8084/webhooks/pagos" },
+    { "key": "secretoWebhook", "value": "edison-webhook-dev" },
+    { "key": "usuario", "value": "" },
+    { "key": "contra", "value": "" },
+    { "key": "idReservaElegida", "value": "" },
+    { "key": "idReserva", "value": "" },
+    { "key": "idPago", "value": "" },
+    { "key": "fechaAcreditacion", "value": "" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Catálogo",
+      "item": [
+        {
+          "name": "Consultar catálogo público",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{urlPagos}}/api/modelos"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sesión",
+      "item": [
+        {
+          "name": "Iniciar sesión",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('token');",
+                  "pm.request.body.update(JSON.stringify({",
+                  "  nombre: pm.variables.get('usuario'),",
+                  "  contra: pm.variables.get('contra')",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const sesion = pm.response.json();",
+                  "  pm.collectionVariables.set('token', sesion.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{usuario}}\",\n  \"contra\": \"{{contra}}\"\n}"
+            },
+            "url": "{{urlPagos}}/api/sesiones"
+          }
+        },
+        {
+          "name": "Consultar pagos sin JWT (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{urlPagos}}/api/pagos",
+            "description": "El cierre de sesión ocurre en el navegador. Para cerrar la sesión de prueba en Postman, borrar el valor local de token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pagos",
+      "item": [
+        {
+          "name": "Mis reservas confirmadas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('idReserva');",
+                  "if (pm.response.code === 200) {",
+                  "  const reservas = pm.response.json();",
+                  "  const elegida = pm.variables.get('idReservaElegida');",
+                  "  const reserva = elegida ? reservas.find(r => r.id === elegida) : reservas[0];",
+                  "  if (reserva) {",
+                  "    pm.collectionVariables.set('idReserva', reserva.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{urlPagos}}/api/reservas",
+            "description": "Selecciona la primera reserva pagable. Para elegir otra, indicar su identificador en idReservaElegida antes de ejecutar esta consulta."
+          }
+        },
+        {
+          "name": "Registrar pago",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('idPago');",
+                  "pm.collectionVariables.unset('fechaAcreditacion');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const pago = pm.response.json();",
+                  "  pm.collectionVariables.set('idPago', pago.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idReserva\": \"{{idReserva}}\"\n}"
+            },
+            "url": "{{urlPagos}}/api/pagos"
+          }
+        },
+        {
+          "name": "Consultar pago",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('fechaAcreditacion');",
+                  "if (pm.response.code === 200) {",
+                  "  const pago = pm.response.json();",
+                  "  if (pago.estado === 'Acreditado' && pago.notificadoAlPrincipal) {",
+                  "    pm.collectionVariables.set('fechaAcreditacion', pago.fechaProcesado);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{urlPagos}}/api/pagos/{{idPago}}"
+          }
+        },
+        {
+          "name": "Mis pagos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{urlPagos}}/api/pagos"
+          }
+        },
+        {
+          "name": "Pagos de una reserva",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{urlPagos}}/api/reservas/{{idReserva}}/pagos"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhook del servidor principal",
+      "description": "Ejecutar después de observar un pago Acreditado con notificadoAlPrincipal=true en Consultar pago. Usar el mismo secreto configurado en EDISON_PAGOS_SECRETO_WEBHOOK. Las dos solicitudes autenticadas deben devolver el mismo idVenta.",
+      "item": [
+        {
+          "name": "Reenviar notificación de pago",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('fechaAcreditacion')) {",
+                  "  throw new Error('Ejecutar Consultar pago y esperar la acreditación y el aviso al principal.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Edison-Token", "value": "{{secretoWebhook}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idPago\": \"{{idPago}}\",\n  \"idReserva\": \"{{idReserva}}\",\n  \"fechaAcreditacion\": \"{{fechaAcreditacion}}\"\n}"
+            },
+            "url": "{{urlWebhook}}"
+          }
+        },
+        {
+          "name": "Repetir la misma notificación",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Edison-Token", "value": "{{secretoWebhook}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idPago\": \"{{idPago}}\",\n  \"idReserva\": \"{{idReserva}}\",\n  \"fechaAcreditacion\": \"{{fechaAcreditacion}}\"\n}"
+            },
+            "url": "{{urlWebhook}}"
+          }
+        },
+        {
+          "name": "Notificación sin token (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idPago\": \"{{idPago}}\",\n  \"idReserva\": \"{{idReserva}}\",\n  \"fechaAcreditacion\": \"{{$isoTimestamp}}\"\n}"
+            },
+            "url": "{{urlWebhook}}"
+          }
+        }
+      ]
+    }
+  ]
+}

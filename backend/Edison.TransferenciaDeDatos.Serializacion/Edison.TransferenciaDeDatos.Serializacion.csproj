@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Edison.Dominio.Enums\Edison.Dominio.Enums.csproj" />
+      <ProjectReference Include="..\Edison.TransferenciaDeDatos.Modelos\Edison.TransferenciaDeDatos.Modelos.csproj" />
+    </ItemGroup>
+
+</Project>

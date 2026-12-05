@@ -1,0 +1,53 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "Edison.Contratos.Grpc";
+
+package edison.estadisticas;
+
+service Estadisticas {
+  rpc ObtenerModelos (SolicitudModelos) returns (RespuestaModelos);
+  rpc ObtenerEstadisticasModelo (SolicitudEstadisticasModelo) returns (EstadisticasModelo);
+  rpc SeguirEstadisticasModelo (SolicitudEstadisticasModelo) returns (stream EstadisticasModelo);
+  rpc ObtenerEstadisticasGenerales (SolicitudEstadisticasGenerales) returns (EstadisticasGenerales);
+}
+
+message SolicitudModelos {
+}
+
+message RespuestaModelos {
+  repeated string modelos = 1;
+}
+
+message SolicitudEstadisticasModelo {
+  string modelo = 1;
+}
+
+message EstadisticasModelo {
+  string modelo = 1;
+  int32 reservas_confirmadas = 2;
+  int32 ventas_acreditadas = 3;
+  int64 unidades_vendidas = 4;
+  string total_facturado = 5;
+}
+
+message SolicitudEstadisticasGenerales {
+  optional string desde = 1;
+  optional string hasta = 2;
+  optional string modelo = 3;
+  optional int32 cantidad_ranking = 4;
+}
+
+message PosicionRanking {
+  int32 posicion = 1;
+  string modelo = 2;
+  int64 unidades_vendidas = 3;
+  int32 cantidad_ventas = 4;
+  string total_facturado = 5;
+}
+
+message EstadisticasGenerales {
+  int32 total_ventas = 1;
+  int64 unidades_vendidas = 2;
+  string facturacion_general = 3;
+  repeated PosicionRanking ranking = 4;
+}

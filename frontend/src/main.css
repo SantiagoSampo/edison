@@ -1,0 +1,40 @@
+:root {
+  --pico-font-family: 'Manrope', sans-serif;
+  --pico-background-color: oklch(0.145 0 0);
+  --pico-card-background-color: oklch(0.205 0 0);
+  --pico-color: oklch(0.985 0 0);
+  --pico-muted-color: oklch(0.708 0 0);
+  --pico-muted-border-color: oklch(0.269 0 0);
+  --pico-primary: oklch(0.685 0.169 237.111);
+  --pico-primary-background: oklch(0.685 0.169 237.111);
+  --pico-primary-hover: oklch(0.745 0.16 232.661);
+  --pico-primary-hover-background: oklch(0.745 0.16 232.661);
+  --pico-primary-inverse: oklch(0.145 0 0);
+}
+
+.aviso-error {
+  border-color: oklch(0.704 0.191 22.216);
+  background: oklch(0.704 0.191 22.216 / 0.15);
+  color: oklch(0.704 0.191 22.216);
+}
+
+.celda-numerica {
+  text-align: right;
+}
+
+.cabecera-seccion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 1.5rem;
+}
+
+.cabecera-seccion h2 {
+  margin: 0;
+}
+
+.cabecera-seccion button {
+  width: auto;
+  margin: 0;
+}

@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+option csharp_namespace = "Edison.Contratos.Grpc";
+
+package edison.principal;
+
+import "google/protobuf/timestamp.proto";
+
+service Principal {
+  rpc Autenticar (SolicitudAutenticar) returns (RespuestaAutenticar);
+  rpc ObtenerReservaParaPago (SolicitudReserva) returns (RespuestaReservaParaPago);
+  rpc ObtenerCatalogo (SolicitudCatalogo) returns (RespuestaCatalogo);
+  rpc ObtenerReservasConfirmadas (SolicitudReservasConfirmadas) returns (RespuestaReservasConfirmadas);
+}
+
+message SolicitudAutenticar {
+  string nombre = 1;
+  string contra = 2;
+}
+
+message RespuestaAutenticar {
+  string nombre = 1;
+}
+
+message SolicitudReserva {
+  string id_reserva = 1;
+}
+
+message RespuestaReservaParaPago {
+  string id_reserva = 1;
+  string estado = 2;
+  string reservante = 3;
+  string importe = 4;
+  string modelo = 5;
+}
+
+message SolicitudCatalogo {
+}
+
+message ModeloCatalogo {
+  string nombre = 1;
+  string descripcion = 2;
+  double precio = 3;
+  uint32 unidades_disponibles = 4;
+  google.protobuf.Timestamp fecha_entrega = 5;
+}
+
+message RespuestaCatalogo {
+  repeated ModeloCatalogo modelos = 1;
+}
+
+message SolicitudReservasConfirmadas {
+  string usuario = 1;
+}
+
+message ReservaConfirmada {
+  string id = 1;
+  string modelo = 2;
+  uint32 cantidad = 3;
+  string precio_unitario = 4;
+  string importe = 5;
+  google.protobuf.Timestamp fecha_creacion = 6;
+}
+
+message RespuestaReservasConfirmadas {
+  repeated ReservaConfirmada reservas = 1;
+}

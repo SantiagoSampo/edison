@@ -1,0 +1,17 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "Edison.Contratos.Grpc";
+
+package edison.pagos;
+
+service PagosInternos {
+  rpc TienePagoVigente (SolicitudPagoVigente) returns (RespuestaPagoVigente);
+}
+
+message SolicitudPagoVigente {
+  string id_reserva = 1;
+}
+
+message RespuestaPagoVigente {
+  bool tiene_pago_vigente = 1;
+}

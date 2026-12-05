@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Edison.Comun\Edison.Comun.csproj" />
+      <ProjectReference Include="..\Edison.Protocolo\Edison.Protocolo.csproj" />
+      <ProjectReference Include="..\Edison.TransferenciaDeDatos.Modelos\Edison.TransferenciaDeDatos.Modelos.csproj" />
+      <ProjectReference Include="..\Edison.TransferenciaDeDatos.Serializacion\Edison.TransferenciaDeDatos.Serializacion.csproj" />
+    </ItemGroup>
+
+</Project>

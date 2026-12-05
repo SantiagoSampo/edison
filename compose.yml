@@ -1,0 +1,192 @@
+name: edison
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Copy .env.example to .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-edison}
+      MYSQL_USER: ${MYSQL_USER:-edison}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    volumes:
+      - edison-db-data:/var/lib/mysql
+      - ./database/mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1' > /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+      
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${EDISON_RABBITMQ_USUARIO:-edison}
+      RABBITMQ_DEFAULT_PASS: ${EDISON_RABBITMQ_CONTRASENA:?Set EDISON_RABBITMQ_CONTRASENA in .env}
+    ports:
+      - "127.0.0.1:${EDISON_RABBITMQ_PUERTO_HOST:-5672}:5672"
+      - "127.0.0.1:${EDISON_RABBITMQ_PUERTO_PANEL_HOST:-15672}:15672"
+    volumes:
+      - edison-rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  servidor:
+    build:
+      context: ./backend
+      dockerfile: Edison.Servidor/Dockerfile
+    environment:
+      EDISON_SERVIDOR_IP_ESCUCHA: 0.0.0.0
+      EDISON_SERVIDOR_PUERTO_TCP: "8082"
+      EDISON_SERVIDOR_CONEXION_BD: 'server=db;port=3306;user=${MYSQL_USER:-edison};password="${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}";database=${MYSQL_DATABASE:-edison};'
+      EDISON_SERVIDOR_CARPETA_IMAGENES: /datos/imagenes
+      EDISON_SERVIDOR_CARPETA_COMPROBANTES: /datos/comprobantes
+      EDISON_SERVIDOR_SEGUNDOS_PROCESAMIENTO_RESERVA: ${EDISON_SERVIDOR_SEGUNDOS_PROCESAMIENTO_RESERVA:-5}
+      EDISON_SERVIDOR_MAX_CLIENTES_EN_COLA: ${EDISON_SERVIDOR_MAX_CLIENTES_EN_COLA:-10}
+      EDISON_SERVIDOR_PUERTO_GRPC: "8083"
+      EDISON_SERVIDOR_PUERTO_WEBHOOK: "8084"
+      EDISON_PAGOS_URL_GRPC: http://pagos:8086
+      EDISON_PAGOS_SECRETO_WEBHOOK: ${EDISON_PAGOS_SECRETO_WEBHOOK:?Set EDISON_PAGOS_SECRETO_WEBHOOK in .env}
+      TZ: ${TZ:-America/Montevideo}
+      EDISON_RABBITMQ_HOST: rabbitmq
+      EDISON_RABBITMQ_USUARIO: ${EDISON_RABBITMQ_USUARIO:-edison}
+      EDISON_RABBITMQ_CONTRASENA: ${EDISON_RABBITMQ_CONTRASENA:?Set EDISON_RABBITMQ_CONTRASENA in .env}
+    ports:
+      - "${EDISON_SERVIDOR_PUERTO_TCP_HOST:-8082}:8082"
+      - "${EDISON_SERVIDOR_PUERTO_GRPC_HOST:-8083}:8083"
+      - "${EDISON_SERVIDOR_PUERTO_WEBHOOK_HOST:-8084}:8084"
+    volumes:
+      - ./datos/imagenes-servidor:/datos/imagenes
+      - ./datos/comprobantes-servidor:/datos/comprobantes
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/$$EDISON_SERVIDOR_PUERTO_TCP"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    stop_grace_period: 20s
+
+  pagos:
+    build:
+      context: ./backend
+      dockerfile: Edison.ServidorDePagos/Dockerfile
+    environment:
+      EDISON_PAGOS_PUERTO_HTTP: "8081"
+      EDISON_PAGOS_PUERTO_GRPC: "8086"
+      EDISON_PAGOS_CONEXION_BD: 'server=db;port=3306;user=${MYSQL_USER:-edison};password="${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}";database=edison_pagos;'
+      EDISON_SERVIDOR_URL_GRPC: http://servidor:8083
+      EDISON_SERVIDOR_URL_WEBHOOK_PAGOS: http://servidor:8084/webhooks/pagos
+      EDISON_PAGOS_SECRETO_WEBHOOK: ${EDISON_PAGOS_SECRETO_WEBHOOK:?Set EDISON_PAGOS_SECRETO_WEBHOOK in .env}
+      EDISON_PAGOS_NOTIFICAR: ${EDISON_PAGOS_NOTIFICAR:-true}
+      EDISON_PAGOS_SEGUNDOS_REINTENTO_NOTIFICACION: ${EDISON_PAGOS_SEGUNDOS_REINTENTO_NOTIFICACION:-10}
+      EDISON_PAGOS_RESULTADO_SIMULACION: ${EDISON_PAGOS_RESULTADO_SIMULACION:-aleatorio}
+      EDISON_PAGOS_SEGUNDOS_PROCESAMIENTO: ${EDISON_PAGOS_SEGUNDOS_PROCESAMIENTO:-5}
+      EDISON_PAGOS_CLAVE_JWT: ${EDISON_PAGOS_CLAVE_JWT:?Set EDISON_PAGOS_CLAVE_JWT in .env}
+      EDISON_RABBITMQ_HOST: rabbitmq
+      EDISON_RABBITMQ_USUARIO: ${EDISON_RABBITMQ_USUARIO:-edison}
+      EDISON_RABBITMQ_CONTRASENA: ${EDISON_RABBITMQ_CONTRASENA:?Set EDISON_RABBITMQ_CONTRASENA in .env}
+      TZ: ${TZ:-America/Montevideo}
+    ports:
+      - "${EDISON_PAGOS_PUERTO_HTTP_HOST:-8081}:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  cliente-pagos:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${EDISON_WEB_PAGOS_URL_API:-http://localhost:${EDISON_PAGOS_PUERTO_HTTP_HOST:-8081}}
+        VITE_WS_URL: ${EDISON_WEB_PAGOS_URL_WS:-ws://localhost:${EDISON_PAGOS_PUERTO_HTTP_HOST:-8081}}
+    ports:
+      - "${EDISON_WEB_PAGOS_PUERTO_HOST:-8080}:8080"
+    depends_on:
+      - pagos
+
+  estadisticas:
+    build:
+      context: ./backend
+      dockerfile: Edison.ServidorDeEstadisticas/Dockerfile
+    environment:
+      EDISON_ESTADISTICAS_PUERTO_GRPC: "8085"
+      EDISON_ESTADISTICAS_CONEXION_BD: 'server=db;port=3306;user=${MYSQL_USER:-edison};password="${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}";database=edison_estadisticas;'
+      EDISON_RABBITMQ_HOST: rabbitmq
+      EDISON_RABBITMQ_USUARIO: ${EDISON_RABBITMQ_USUARIO:-edison}
+      EDISON_RABBITMQ_CONTRASENA: ${EDISON_RABBITMQ_CONTRASENA:?Set EDISON_RABBITMQ_CONTRASENA in .env}
+      TZ: ${TZ:-America/Montevideo}
+    ports:
+      - "${EDISON_ESTADISTICAS_PUERTO_GRPC_HOST:-8085}:8085"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  comprobantes:
+    build:
+      context: ./backend
+      dockerfile: Edison.ServidorDeComprobantes/Dockerfile
+    environment:
+      EDISON_COMPROBANTES_CARPETA_VENTAS: /datos/comprobantes-ventas
+      EDISON_COMPROBANTES_SEGUNDOS_GENERACION: ${EDISON_COMPROBANTES_SEGUNDOS_GENERACION:-5}
+      EDISON_COMPROBANTES_URL_WEBHOOK: ${EDISON_COMPROBANTES_URL_WEBHOOK:-}
+      EDISON_COMPROBANTES_FORMATO_WEBHOOK: ${EDISON_COMPROBANTES_FORMATO_WEBHOOK:-generico}
+      EDISON_RABBITMQ_HOST: rabbitmq
+      EDISON_RABBITMQ_USUARIO: ${EDISON_RABBITMQ_USUARIO:-edison}
+      EDISON_RABBITMQ_CONTRASENA: ${EDISON_RABBITMQ_CONTRASENA:?Set EDISON_RABBITMQ_CONTRASENA in .env}
+      TZ: ${TZ:-America/Montevideo}
+    volumes:
+      - ./datos/comprobantes-ventas:/datos/comprobantes-ventas
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+        
+  cliente-admin:
+    profiles: ["cliente-admin"]
+    build:
+      context: ./backend
+      dockerfile: Edison.ClienteAdministrativo/Dockerfile
+    environment:
+      EDISON_ESTADISTICAS_URL_GRPC: http://estadisticas:8085
+      TZ: ${TZ:-America/Montevideo}
+    stdin_open: true
+    tty: true
+    depends_on:
+      - estadisticas
+
+  cliente:
+    profiles: ["cliente"]
+    build:
+      context: ./backend
+      dockerfile: Edison.Cliente/Dockerfile
+    environment:
+      EDISON_CLIENTE_IP_LOCAL: 0.0.0.0
+      EDISON_CLIENTE_PUERTO_LOCAL: "0"
+      EDISON_SERVIDOR_HOST_TCP: servidor
+      EDISON_SERVIDOR_PUERTO_TCP: "8082"
+      EDISON_CLIENTE_CARPETA_DESCARGAS: /datos/cliente
+      EDISON_CLIENTE_MAX_REINTENTOS_CONEXION: ${EDISON_CLIENTE_MAX_REINTENTOS_CONEXION:-3}
+      TZ: ${TZ:-America/Montevideo}
+    volumes:
+      - ./datos/cliente:/datos/cliente
+    stdin_open: true
+    tty: true
+    depends_on:
+      servidor:
+        condition: service_healthy
+
+volumes:
+  edison-db-data:
+  edison-rabbit-data:

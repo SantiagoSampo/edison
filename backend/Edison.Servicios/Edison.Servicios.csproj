@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Edison.Comun\Edison.Comun.csproj" />
+      <ProjectReference Include="..\Edison.Dominio\Edison.Dominio.csproj" />
+      <ProjectReference Include="..\Edison.Eventos\Edison.Eventos.csproj" />
+      <ProjectReference Include="..\Edison.Repositorios.Interfaces\Edison.Repositorios.Interfaces.csproj" />
+      <ProjectReference Include="..\Edison.TransferenciaDeDatos.Modelos\Edison.TransferenciaDeDatos.Modelos.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.0" />
+      <PackageReference Include="QuestPDF" Version="2026.7.2" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <EmbeddedResource Include="Recursos\logo.png" />
+      <EmbeddedResource Include="Recursos\watermark.png" />
+    </ItemGroup>
+
+</Project>
